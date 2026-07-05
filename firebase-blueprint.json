@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User professional profile synced from LinkedIn",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "headline": { "type": "string" },
+        "picture": { "type": "string" },
+        "email": { "type": "string" },
+        "industry": { "type": "string" },
+        "location": { "type": "string" },
+        "bio": { "type": "string" },
+        "experience": { "type": "array" },
+        "education": { "type": "array" },
+        "skills": { "type": "array" },
+        "linkedinId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["id", "name", "linkedinId"]
+    },
+    "Swipe": {
+      "title": "Swipe",
+      "description": "A swipe action recorded for the current user",
+      "type": "object",
+      "properties": {
+        "swiperId": { "type": "string" },
+        "swipedId": { "type": "string" },
+        "type": { "type": "string", "enum": ["like", "pass"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["swiperId", "swipedId", "type", "createdAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "A mutual connection between two professionals",
+      "type": "object",
+      "properties": {
+        "users": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastMessage": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["users", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A chat message within a match",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores professional profile data for users"
+    },
+    "/swipes/{swipeId}": {
+      "schema": "Swipe",
+      "description": "Tracks swipe interactions between users"
+    },
+    "/matches/{matchId}": {
+      "schema": "Match",
+      "description": "Stores mutual matches"
+    },
+    "/matches/{matchId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Chat messages within a specific match"
+    }
+  }
+}

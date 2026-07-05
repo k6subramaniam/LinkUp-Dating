@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: id, name, headline, picture, email, industry, location, bio, experience, education, skills, linkedinId
+    //
+    // Collection: swipes
+    // Fields: swiperId, swipedId, type (like/pass), createdAt
+    //
+    // Collection: matches
+    // Fields: users (array), createdAt, lastMessage, lastMessageAt
+    //
+    // Collection: matches/{matchId}/messages
+    // Fields: senderId, text, createdAt
+    //
+    // Collection: blocks
+    // Fields: blockerId, blockedId, createdAt
+    // ===============================================================
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isPart(users) {
+      return isAuthenticated() && request.auth.uid in users;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'name']) &&
+             data.id is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('linkedinId' in data) || data.linkedinId is string);
+    }
+
+    function isValidSwipe(data) {
+      return data.keys().hasAll(['swiperId', 'swipedId', 'type', 'createdAt']) &&
+             data.swiperId == request.auth.uid &&
+             data.type in ['like', 'pass'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'text', 'createdAt']) &&
+             data.senderId == request.auth.uid &&
+             data.text is string && data.text.size() > 0 && data.text.size() < 2000 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidBlock(data) {
+      return data.keys().hasAll(['blockerId', 'blockedId', 'createdAt']) &&
+             data.blockerId == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (userId == request.auth.uid || request.resource.data.name.matches("^Mock.*"));
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (userId == request.auth.uid || resource.data.name.matches("^Mock.*"));
+    }
+
+    match /swipes/{swipeId} {
+      allow read: if isAuthenticated() && (resource.data.swiperId == request.auth.uid || resource.data.swipedId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidSwipe(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.swiperId == request.auth.uid;
+    }
+
+    match /matches/{matchId} {
+      allow read: if isAuthenticated() && isPart(resource.data.users);
+      allow create: if isAuthenticated() && request.auth.uid in request.resource.data.users;
+      allow update: if isAuthenticated() && isPart(resource.data.users);
+      allow delete: if isAuthenticated() && isPart(resource.data.users);
+    }
+
+    match /matches/{matchId}/messages/{messageId} {
+      allow read: if isAuthenticated() && 
+        exists(/databases/$(database)/documents/matches/$(matchId)) &&
+        (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.users);
+      allow create: if isAuthenticated() && 
+        exists(/databases/$(database)/documents/matches/$(matchId)) &&
+        (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.users) && 
+        isValidMessage(request.resource.data);
+    }
+
+    match /blocks/{blockId} {
+      allow read: if isAuthenticated() && (resource.data.blockerId == request.auth.uid || resource.data.blockedId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidBlock(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.blockerId == request.auth.uid || resource.data.blockedId == request.auth.uid);
+    }
+  }
+}
